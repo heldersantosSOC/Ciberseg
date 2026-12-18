@@ -1,0 +1,360 @@
+{
+  "id": "bf-001",
+  "version": 1,
+  "title": "Múltiplas falhas de logon em SRV-FILE01",
+  "category": "brute_force",
+  "difficulty": 1,
+  "twin_id": "bf-002",
+  "mitre": {
+    "tactic": "Credential Access",
+    "technique_id": "T1110.001",
+    "technique_name": "Brute Force: Password Guessing"
+  },
+  "theory": {
+    "summary": "Um alerta de 'múltiplas falhas de logon' só diz que alguém errou a password várias vezes. A pergunta crítica do L1 é: houve um logon com SUCESSO a seguir, a partir da mesma origem?",
+    "key_points": [
+      "4625 = falha de logon. Status costuma ser 0xC000006D (genérico); o SubStatus diz porquê: 0xC000006A = password errada; 0xC0000064 = utilizador não existe.",
+      "Muitos 0xC0000064 com nomes variados indicam que o atacante está a adivinhar nomes de conta (enumeração).",
+      "Com NLA ativo, as falhas de RDP aparecem como 4625 com LogonType 3; o logon RDP bem-sucedido aparece como 4624 com LogonType 10.",
+      "Falhas seguidas de 4624 da MESMA origem = provável compromisso. A severidade sobe.",
+      "Depois do logon, procura atividade: 4688 (processo criado) com comandos de reconhecimento (whoami, net, ipconfig)."
+    ],
+    "event_ids": {
+      "4624": "Logon com sucesso",
+      "4625": "Logon falhado",
+      "4688": "Novo processo criado"
+    }
+  },
+  "alert": {
+    "rule_id": "60204",
+    "rule_description": "Multiple Windows logon failures",
+    "rule_level": 10,
+    "severity": "high",
+    "ts": "2026-11-24T03:05:12Z",
+    "agent": "SRV-FILE01",
+    "fields": {
+      "agent.name": "SRV-FILE01",
+      "agent.ip": "10.0.1.15",
+      "data.win.eventdata.ipAddress": "203.0.113.47",
+      "data.win.system.eventID": "4625",
+      "rule.firedtimes": "8"
+    }
+  },
+  "events": [
+    {
+      "id": "e01",
+      "ts": "2026-11-24T02:58:03Z",
+      "source": "windows_security",
+      "event_id": 4625,
+      "summary": "Logon falhado — administrator",
+      "fields": {
+        "TargetUserName": "administrator",
+        "IpAddress": "203.0.113.47",
+        "LogonType": "3",
+        "Status": "0xC000006D",
+        "SubStatus": "0xC000006A",
+        "WorkstationName": "WIN-8KQ2H3",
+        "LogonProcessName": "NtLmSsp",
+        "AuthenticationPackageName": "NTLM"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "SubStatus", "WorkstationName"],
+      "relevant": true
+    },
+    {
+      "id": "e02",
+      "ts": "2026-11-24T02:58:41Z",
+      "source": "windows_security",
+      "event_id": 4625,
+      "summary": "Logon falhado — admin (utilizador inexistente)",
+      "fields": {
+        "TargetUserName": "admin",
+        "IpAddress": "203.0.113.47",
+        "LogonType": "3",
+        "Status": "0xC000006D",
+        "SubStatus": "0xC0000064",
+        "WorkstationName": "WIN-8KQ2H3",
+        "LogonProcessName": "NtLmSsp",
+        "AuthenticationPackageName": "NTLM"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "SubStatus", "WorkstationName"],
+      "relevant": true
+    },
+    {
+      "id": "e03",
+      "ts": "2026-11-24T03:00:00Z",
+      "source": "windows_security",
+      "event_id": 4624,
+      "summary": "Logon com sucesso — svc_backup",
+      "fields": {
+        "TargetUserName": "svc_backup",
+        "IpAddress": "10.0.1.5",
+        "LogonType": "3",
+        "LogonProcessName": "Kerberos",
+        "AuthenticationPackageName": "Kerberos",
+        "WorkstationName": "SRV-BACKUP01"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "WorkstationName"],
+      "relevant": false
+    },
+    {
+      "id": "e04",
+      "ts": "2026-11-24T03:01:17Z",
+      "source": "windows_security",
+      "event_id": 4625,
+      "summary": "Logon falhado — j.silva (+36 eventos idênticos agrupados até 03:13:50)",
+      "fields": {
+        "TargetUserName": "j.silva",
+        "IpAddress": "203.0.113.47",
+        "LogonType": "3",
+        "Status": "0xC000006D",
+        "SubStatus": "0xC000006A",
+        "WorkstationName": "WIN-8KQ2H3",
+        "LogonProcessName": "NtLmSsp",
+        "AuthenticationPackageName": "NTLM"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "SubStatus", "WorkstationName"],
+      "relevant": true
+    },
+    {
+      "id": "e05",
+      "ts": "2026-11-24T03:14:27Z",
+      "source": "windows_security",
+      "event_id": 4624,
+      "summary": "Logon com sucesso — j.silva (RDP)",
+      "fields": {
+        "TargetUserName": "j.silva",
+        "IpAddress": "203.0.113.47",
+        "LogonType": "10",
+        "LogonProcessName": "User32",
+        "AuthenticationPackageName": "Negotiate",
+        "WorkstationName": "SRV-FILE01"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "LogonProcessName"],
+      "relevant": true
+    },
+    {
+      "id": "e06",
+      "ts": "2026-11-24T03:16:05Z",
+      "source": "windows_security",
+      "event_id": 4688,
+      "summary": "Processo criado — whoami.exe",
+      "fields": {
+        "SubjectUserName": "j.silva",
+        "NewProcessName": "C:\\Windows\\System32\\whoami.exe",
+        "CommandLine": "whoami /all",
+        "ParentProcessName": "C:\\Windows\\System32\\cmd.exe"
+      },
+      "visible": ["SubjectUserName", "CommandLine", "ParentProcessName"],
+      "relevant": true
+    },
+    {
+      "id": "e07",
+      "ts": "2026-11-24T03:17:40Z",
+      "source": "windows_security",
+      "event_id": 4688,
+      "summary": "Processo criado — net.exe",
+      "fields": {
+        "SubjectUserName": "j.silva",
+        "NewProcessName": "C:\\Windows\\System32\\net.exe",
+        "CommandLine": "net group \"Domain Admins\" /domain",
+        "ParentProcessName": "C:\\Windows\\System32\\cmd.exe"
+      },
+      "visible": ["SubjectUserName", "CommandLine", "ParentProcessName"],
+      "relevant": true
+    },
+    {
+      "id": "e08",
+      "ts": "2026-11-24T03:20:11Z",
+      "source": "windows_security",
+      "event_id": 4688,
+      "summary": "Processo criado — TiWorker.exe",
+      "fields": {
+        "SubjectUserName": "SRV-FILE01$",
+        "NewProcessName": "C:\\Windows\\WinSxS\\amd64_microsoft-windows-servicingstack\\TiWorker.exe",
+        "CommandLine": "TiWorker.exe -Embedding",
+        "ParentProcessName": "C:\\Windows\\System32\\svchost.exe"
+      },
+      "visible": ["SubjectUserName", "CommandLine", "ParentProcessName"],
+      "relevant": false
+    }
+  ],
+  "enrichment": [
+    {
+      "key": "203.0.113.47",
+      "provider": "threat_intel",
+      "data": {
+        "Reputação": "Maliciosa",
+        "Deteções": "14/94",
+        "País": "NL",
+        "ASN": "Fornecedor de hosting / VPS",
+        "Tags": "rdp-bruteforce, scanner",
+        "Nota": "Dados simulados"
+      }
+    },
+    {
+      "key": "10.0.1.5",
+      "provider": "asset_inventory",
+      "data": {
+        "Host": "SRV-BACKUP01",
+        "Função": "Servidor de backups",
+        "Nota": "Job de backup diário às 03:00 com a conta svc_backup"
+      }
+    },
+    {
+      "key": "SRV-FILE01",
+      "provider": "asset_inventory",
+      "data": {
+        "Função": "Servidor de ficheiros",
+        "Exposição": "RDP (3389) acessível pela Internet — exceção de risco RISK-12",
+        "Criticidade": "Alta"
+      }
+    },
+    {
+      "key": "j.silva",
+      "provider": "identity",
+      "data": {
+        "Departamento": "Contabilidade",
+        "Horário": "08:00–17:00",
+        "Acesso remoto autorizado": "Não",
+        "MFA": "Não configurado"
+      }
+    }
+  ],
+  "steps": {
+    "severity": {
+      "prompt": "Depois de investigar, qual é a severidade real deste incidente?",
+      "options": [
+        { "id": "low", "label": "Low", "correct": false, "points": 0,
+          "feedback": { "title": "Subestimaste o impacto",
+            "explanation": "Houve logon com sucesso de um IP externo malicioso num servidor crítico, seguido de reconhecimento do domínio.",
+            "how_to_check": "Depois das falhas, procura sempre um 4624 da mesma origem (e05)." } },
+        { "id": "medium", "label": "Medium", "correct": false, "points": 0,
+          "feedback": { "title": "Subestimaste o impacto",
+            "explanation": "'Medium' serve para tentativas sem sucesso. Aqui o atacante entrou e começou a enumerar os Domain Admins.",
+            "how_to_check": "Verifica o que aconteceu DEPOIS do logon: eventos 4688 (e06, e07)." } },
+        { "id": "high", "label": "High", "correct": false, "points": 5,
+          "feedback": { "title": "Quase — ficaste pela severidade do alerta",
+            "explanation": "'High' é a severidade do ALERTA (falhas). A do INCIDENTE sobe: compromisso confirmado + reconhecimento de contas privilegiadas num servidor crítico.",
+            "how_to_check": "A severidade do alerta é o ponto de partida; reavalia-a com o que a investigação encontrou." } },
+        { "id": "critical", "label": "Critical", "correct": true, "points": 10 }
+      ]
+    },
+    "who": {
+      "prompt": "Toca na conta comprometida (Quem).",
+      "answer": ["j.silva"],
+      "points": 10,
+      "tap_feedback": {
+        "administrator": { "title": "Conta alvo, mas não comprometida",
+          "explanation": "A conta administrator só tem falhas (e01). Não há nenhum 4624 com ela.",
+          "how_to_check": "A conta comprometida é a que aparece num 4624 vindo da origem suspeita." },
+        "admin": { "title": "Essa conta nem existe",
+          "explanation": "SubStatus 0xC0000064 = utilizador inexistente. O atacante estava a adivinhar nomes.",
+          "how_to_check": "Lê o SubStatus de cada 4625." },
+        "svc_backup": { "title": "Isso é ruído",
+          "explanation": "svc_backup autentica-se todos os dias às 03:00 a partir de SRV-BACKUP01 (inventário).",
+          "how_to_check": "Consulta o enriquecimento do IP 10.0.1.5." }
+      },
+      "default_feedback": { "title": "Conta errada",
+        "explanation": "Procura a conta que teve falhas E depois sucesso a partir do mesmo IP.",
+        "how_to_check": "Filtra por IpAddress = 203.0.113.47 e procura o 4624." }
+    },
+    "when": {
+      "prompt": "Toca no timestamp em que a atividade maliciosa COMEÇOU (Quando).",
+      "answer": ["2026-11-24T02:58:03Z"],
+      "points": 10,
+      "tap_feedback": {
+        "2026-11-24T03:05:12Z": { "title": "Essa é a hora do alerta",
+          "explanation": "O alerta dispara depois de várias falhas acumuladas. O ataque começou antes.",
+          "how_to_check": "Recua na janela de ±30 min e procura o primeiro evento da origem suspeita." },
+        "2026-11-24T03:14:27Z": { "title": "Esse é o momento do compromisso",
+          "explanation": "É um marco importante da timeline, mas a pergunta é quando a atividade começou.",
+          "how_to_check": "O primeiro 4625 de 203.0.113.47 é e01." }
+      },
+      "default_feedback": { "title": "Timestamp errado",
+        "explanation": "O início é o primeiro evento ligado à origem maliciosa.",
+        "how_to_check": "Ordena por tempo e filtra pelo IP atacante." }
+    },
+    "where": {
+      "prompt": "Toca no host afetado E no IP de origem (Onde).",
+      "answer": ["SRV-FILE01", "203.0.113.47"],
+      "points": 10,
+      "tap_feedback": {
+        "10.0.1.5": { "title": "Isso é o servidor de backups",
+          "explanation": "10.0.1.5 é atividade legítima e agendada (svc_backup).",
+          "how_to_check": "Consulta o inventário de ativos." },
+        "WIN-8KQ2H3": { "title": "Campo pouco fiável",
+          "explanation": "WorkstationName num 4625 de rede é fornecido pelo cliente e pode ser falsificado. Não identifica o host afetado.",
+          "how_to_check": "O host afetado é o agente que gerou os logs (agent.name)." }
+      },
+      "default_feedback": { "title": "Localização incompleta ou errada",
+        "explanation": "Precisas do destino (host que recebeu o logon) e da origem (IP do atacante).",
+        "how_to_check": "agent.name = destino; IpAddress = origem." }
+    },
+    "what": {
+      "prompt": "O que aconteceu?",
+      "options": [
+        { "id": "bf_success", "label": "Brute force a partir de IP externo, seguido de logon RDP com sucesso e reconhecimento do domínio", "correct": true, "points": 15 },
+        { "id": "bf_failed", "label": "Tentativa de brute force sem sucesso", "correct": false, "points": 0,
+          "feedback": { "title": "Ignoraste o logon com sucesso",
+            "explanation": "Às 03:14:27 há um 4624 LogonType 10 de j.silva a partir do mesmo IP. O ataque teve sucesso.",
+            "how_to_check": "Depois de uma sequência de 4625, procura sempre um 4624 com o mesmo IpAddress." } },
+        { "id": "forgot_pw", "label": "Utilizador esqueceu-se da password", "correct": false, "points": 0,
+          "feedback": { "title": "Os factos não suportam isso",
+            "explanation": "Várias contas (incluindo inexistentes), IP externo malicioso, 03:00 da manhã, utilizador sem acesso remoto autorizado.",
+            "how_to_check": "Compara com o contexto: horário e permissões do utilizador (identity)." } },
+        { "id": "spray_only", "label": "Password spraying sem compromisso", "correct": false, "points": 0,
+          "feedback": { "title": "Classificação incompleta",
+            "explanation": "Houve variação de contas no início (e01, e02), mas o foco passou para j.silva com 37 tentativas e terminou em sucesso.",
+            "how_to_check": "Conta tentativas por utilizador e procura o 4624 final." } }
+      ]
+    },
+    "why": {
+      "prompt": "Porque é que isto NÃO é normal?",
+      "options": [
+        { "id": "full", "label": "Falhas repetidas de um IP externo com má reputação, seguidas de 4624 RDP do mesmo IP fora do horário do utilizador (sem acesso remoto autorizado) e comandos de reconhecimento", "correct": true, "points": 15 },
+        { "id": "many_failures", "label": "Porque houve muitas falhas de logon", "correct": false, "points": 5,
+          "feedback": { "title": "Verdade, mas insuficiente",
+            "explanation": "Muitas falhas também acontecem com passwords esquecidas. O que torna este caso malicioso é a combinação: origem, sucesso, horário e comportamento pós-logon.",
+            "how_to_check": "Responde às 3 perguntas do fluxograma: esta pessoa? esta máquina? esta hora?" } },
+        { "id": "foreign_ip", "label": "Porque o IP é estrangeiro", "correct": false, "points": 0,
+          "feedback": { "title": "Geografia sozinha não prova nada",
+            "explanation": "VPNs e viagens geram IPs estrangeiros legítimos. A evidência é a reputação, o padrão de falhas e o que aconteceu depois.",
+            "how_to_check": "Evidência, não suposição: combina vários indicadores." } }
+      ]
+    },
+    "iocs": {
+      "prompt": "Toca em todos os IOCs (indicadores de compromisso) a reportar.",
+      "answer": ["203.0.113.47"],
+      "points": 10,
+      "tap_feedback": {
+        "j.silva": { "title": "Conta comprometida ≠ IOC",
+          "explanation": "j.silva é uma vítima. Entra no relatório como 'Quem', não como IOC.",
+          "how_to_check": "IOCs são artefactos do atacante: IPs, domínios, hashes." },
+        "SRV-FILE01": { "title": "Ativo afetado ≠ IOC",
+          "explanation": "SRV-FILE01 é o teu servidor, não um artefacto do atacante.",
+          "how_to_check": "Pergunta-te: isto pode ser bloqueado/procurado noutros sistemas?" },
+        "WIN-8KQ2H3": { "title": "IOC fraco",
+          "explanation": "Hostname enviado pelo cliente, facilmente alterável. Pode ir em notas, mas não é o IOC principal.",
+          "how_to_check": "Prefere indicadores verificáveis (IP com reputação)." }
+      },
+      "default_feedback": { "title": "IOC incorreto",
+        "explanation": "O artefacto do atacante neste caso é o IP de origem.",
+        "how_to_check": "Consulta o enriquecimento de threat intel." }
+    },
+    "decision": {
+      "prompt": "Decisão final:",
+      "options": [
+        { "id": "escalate_tp", "label": "True Positive — escalar ao L2", "correct": true, "points": 20 },
+        { "id": "escalate_doubt", "label": "Dúvida — escalar", "correct": false, "points": 8,
+          "feedback": { "title": "Havia evidência suficiente",
+            "explanation": "Escalar como dúvida baixa a prioridade no L2. Com um 4624 de origem maliciosa e reconhecimento ativo, isto é um TP urgente.",
+            "how_to_check": "'Na dúvida, escala' só se aplica quando há dúvida real." } },
+        { "id": "close_fp", "label": "False Positive — fechar", "correct": false, "points": 0,
+          "feedback": { "title": "Fechaste um compromisso real",
+            "explanation": "É o erro mais grave de um L1: o atacante tem sessão RDP ativa e está a enumerar administradores do domínio.",
+            "how_to_check": "Antes de fechar, confirma que não houve sucesso nem atividade pós-logon." } }
+      ]
+    }
+  },
+  "debrief": "O atacante (203.0.113.47) começou por adivinhar contas (administrator, admin), focou-se em j.silva e entrou por RDP às 03:14:27. Em 3 minutos correu 'whoami /all' e 'net group \"Domain Admins\" /domain' — reconhecimento clássico antes de escalar privilégios. Ação esperada do L2: isolar SRV-FILE01, desativar j.silva, bloquear o IP e rever a exceção RISK-12 (RDP exposto)."
+}

@@ -1,0 +1,300 @@
+{
+  "id": "bf-002",
+  "version": 1,
+  "title": "Múltiplas falhas de logon em DC01",
+  "category": "brute_force",
+  "difficulty": 1,
+  "twin_id": "bf-001",
+  "theory": {
+    "summary": "O mesmo alerta do caso bf-001 — mas o contexto decide. Um IP interno NÃO é automaticamente seguro; o que prova que é benigno é a combinação de evidências.",
+    "key_points": [
+      "4740 = conta bloqueada. Acontece depois de N falhas seguidas (política de lockout).",
+      "4767 = conta desbloqueada. Vê QUEM desbloqueou (SubjectUserName) e se há ticket.",
+      "Após uma mudança de password, aplicações com a password antiga em cache (drives mapeados, Outlook) geram falhas em intervalos regulares a partir do posto do próprio utilizador.",
+      "Um só utilizador, a partir do seu próprio posto, em horário de trabalho, sem sucesso anómalo = padrão de erro humano, não de ataque.",
+      "Se o padrão se repete muito, propõe tuning (ex: correlacionar com 4723 nas últimas 24h) em vez de fechar sempre à mão."
+    ],
+    "event_ids": {
+      "4624": "Logon com sucesso",
+      "4625": "Logon falhado",
+      "4740": "Conta bloqueada",
+      "4767": "Conta desbloqueada"
+    }
+  },
+  "alert": {
+    "rule_id": "60204",
+    "rule_description": "Multiple Windows logon failures",
+    "rule_level": 10,
+    "severity": "high",
+    "ts": "2026-11-24T08:49:30Z",
+    "agent": "DC01",
+    "fields": {
+      "agent.name": "DC01",
+      "agent.ip": "10.0.0.10",
+      "data.win.eventdata.ipAddress": "10.0.2.34",
+      "data.win.system.eventID": "4625",
+      "rule.firedtimes": "5"
+    }
+  },
+  "events": [
+    {
+      "id": "f01",
+      "ts": "2026-11-24T08:46:00Z",
+      "source": "windows_security",
+      "event_id": 4624,
+      "summary": "Logon com sucesso — a.lopes",
+      "fields": {
+        "TargetUserName": "a.lopes",
+        "IpAddress": "10.0.2.51",
+        "LogonType": "3",
+        "LogonProcessName": "Kerberos",
+        "AuthenticationPackageName": "Kerberos",
+        "WorkstationName": "PC-FIN-03"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "WorkstationName"],
+      "relevant": false
+    },
+    {
+      "id": "f02",
+      "ts": "2026-11-24T08:47:02Z",
+      "source": "windows_security",
+      "event_id": 4625,
+      "summary": "Logon falhado — m.tavares (+3 eventos idênticos a cada ~25 s até 08:48:16)",
+      "fields": {
+        "TargetUserName": "m.tavares",
+        "IpAddress": "10.0.2.34",
+        "LogonType": "3",
+        "Status": "0xC000006D",
+        "SubStatus": "0xC000006A",
+        "WorkstationName": "PC-RH-07",
+        "LogonProcessName": "NtLmSsp",
+        "AuthenticationPackageName": "NTLM"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "SubStatus", "WorkstationName"],
+      "relevant": true
+    },
+    {
+      "id": "f03",
+      "ts": "2026-11-24T08:48:40Z",
+      "source": "windows_security",
+      "event_id": 4625,
+      "summary": "Logon falhado — m.tavares (5.ª falha)",
+      "fields": {
+        "TargetUserName": "m.tavares",
+        "IpAddress": "10.0.2.34",
+        "LogonType": "3",
+        "Status": "0xC000006D",
+        "SubStatus": "0xC000006A",
+        "WorkstationName": "PC-RH-07",
+        "LogonProcessName": "NtLmSsp",
+        "AuthenticationPackageName": "NTLM"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "SubStatus", "WorkstationName"],
+      "relevant": true
+    },
+    {
+      "id": "f04",
+      "ts": "2026-11-24T08:48:41Z",
+      "source": "windows_security",
+      "event_id": 4740,
+      "summary": "Conta bloqueada — m.tavares",
+      "fields": {
+        "TargetUserName": "m.tavares",
+        "CallerComputerName": "PC-RH-07",
+        "SubjectUserName": "DC01$"
+      },
+      "visible": ["TargetUserName", "CallerComputerName"],
+      "relevant": true
+    },
+    {
+      "id": "f05",
+      "ts": "2026-11-24T09:02:18Z",
+      "source": "windows_security",
+      "event_id": 4767,
+      "summary": "Conta desbloqueada — m.tavares",
+      "fields": {
+        "TargetUserName": "m.tavares",
+        "SubjectUserName": "helpdesk.ana"
+      },
+      "visible": ["TargetUserName", "SubjectUserName"],
+      "relevant": true
+    },
+    {
+      "id": "f06",
+      "ts": "2026-11-24T09:03:05Z",
+      "source": "windows_security",
+      "event_id": 4624,
+      "summary": "Logon com sucesso — m.tavares",
+      "fields": {
+        "TargetUserName": "m.tavares",
+        "IpAddress": "10.0.2.34",
+        "LogonType": "3",
+        "LogonProcessName": "Kerberos",
+        "AuthenticationPackageName": "Kerberos",
+        "WorkstationName": "PC-RH-07"
+      },
+      "visible": ["TargetUserName", "IpAddress", "LogonType", "WorkstationName"],
+      "relevant": true
+    }
+  ],
+  "enrichment": [
+    {
+      "key": "10.0.2.34",
+      "provider": "asset_inventory",
+      "data": {
+        "Host": "PC-RH-07",
+        "Departamento": "Recursos Humanos",
+        "Atribuído a": "m.tavares"
+      }
+    },
+    {
+      "key": "m.tavares",
+      "provider": "identity",
+      "data": {
+        "Departamento": "Recursos Humanos",
+        "Horário": "08:00–17:00",
+        "Último evento de conta": "Password alterada pela própria a 23/11 às 17:32 (4723)"
+      }
+    },
+    {
+      "key": "helpdesk.ana",
+      "provider": "helpdesk",
+      "data": {
+        "Ticket": "HD-2291 (08:55)",
+        "Descrição": "m.tavares bloqueada após mudar a password ontem. Identidade confirmada por telefone; conta desbloqueada e Outlook reconfigurado."
+      }
+    },
+    {
+      "key": "DC01",
+      "provider": "asset_inventory",
+      "data": {
+        "Função": "Controlador de domínio",
+        "Criticidade": "Crítica"
+      }
+    }
+  ],
+  "steps": {
+    "severity": {
+      "prompt": "Depois de investigar, qual é a severidade real?",
+      "options": [
+        { "id": "low", "label": "Low", "correct": true, "points": 10 },
+        { "id": "medium", "label": "Medium", "correct": false, "points": 5,
+          "feedback": { "title": "Prudente, mas a evidência já fechou o caso",
+            "explanation": "Há explicação documentada (mudança de password + ticket HD-2291 com verificação de identidade). Não resta risco ativo.",
+            "how_to_check": "Consulta identity e helpdesk antes de decidir a severidade." } },
+        { "id": "high", "label": "High", "correct": false, "points": 0,
+          "feedback": { "title": "Ficaste pela severidade do alerta",
+            "explanation": "O alerta é 'high' por defeito; a investigação mostra erro humano. A severidade final reflete o que encontraste, não o que a regra disse.",
+            "how_to_check": "Reavalia sempre a severidade no fim da investigação." } },
+        { "id": "critical", "label": "Critical", "correct": false, "points": 0,
+          "feedback": { "title": "Sem evidência de compromisso",
+            "explanation": "Ser um DC aumenta o impacto potencial, mas não há sucesso anómalo nem atividade pós-logon suspeita.",
+            "how_to_check": "Criticidade do ativo ≠ severidade do incidente." } }
+      ]
+    },
+    "who": {
+      "prompt": "Toca na conta envolvida (Quem).",
+      "answer": ["m.tavares"],
+      "points": 10,
+      "tap_feedback": {
+        "helpdesk.ana": { "title": "Essa é quem desbloqueou",
+          "explanation": "helpdesk.ana aparece no 4767 como SubjectUserName: é a técnica que resolveu, não o sujeito do alerta.",
+          "how_to_check": "No 4767, TargetUserName = conta afetada; SubjectUserName = quem agiu." },
+        "a.lopes": { "title": "Isso é ruído",
+          "explanation": "Logon normal de outra utilizadora, sem relação com o alerta.",
+          "how_to_check": "Filtra pelo IP do alerta (10.0.2.34)." }
+      },
+      "default_feedback": { "title": "Conta errada",
+        "explanation": "A conta envolvida é a que gerou os 4625 do alerta.",
+        "how_to_check": "Lê o TargetUserName dos 4625." }
+    },
+    "when": {
+      "prompt": "Toca no timestamp em que a atividade começou (Quando).",
+      "answer": ["2026-11-24T08:47:02Z"],
+      "points": 10,
+      "tap_feedback": {
+        "2026-11-24T08:49:30Z": { "title": "Essa é a hora do alerta",
+          "explanation": "O alerta é gerado depois de acumular falhas. A atividade começou antes.",
+          "how_to_check": "Procura o primeiro 4625 da conta na janela." },
+        "2026-11-24T08:48:41Z": { "title": "Esse é o bloqueio",
+          "explanation": "O 4740 é a consequência das falhas, não o início.",
+          "how_to_check": "Recua até ao primeiro 4625." }
+      },
+      "default_feedback": { "title": "Timestamp errado",
+        "explanation": "O início é o primeiro 4625 de m.tavares.",
+        "how_to_check": "Ordena por tempo e filtra pela conta." }
+    },
+    "where": {
+      "prompt": "Toca no host de destino E no IP de origem (Onde).",
+      "answer": ["DC01", "10.0.2.34"],
+      "points": 10,
+      "tap_feedback": {
+        "10.0.2.51": { "title": "IP errado",
+          "explanation": "10.0.2.51 é o posto de a.lopes, sem relação com o alerta.",
+          "how_to_check": "Usa o IpAddress dos 4625 de m.tavares." }
+      },
+      "default_feedback": { "title": "Localização incompleta ou errada",
+        "explanation": "Destino = DC01 (onde a autenticação foi validada); origem = 10.0.2.34 (PC-RH-07).",
+        "how_to_check": "agent.name = destino; IpAddress = origem." }
+    },
+    "what": {
+      "prompt": "O que aconteceu?",
+      "options": [
+        { "id": "stale_pw", "label": "Bloqueio de conta por password antiga em cache após mudança de password", "correct": true, "points": 15 },
+        { "id": "internal_bf", "label": "Brute force a partir de uma máquina interna comprometida", "correct": false, "points": 0,
+          "feedback": { "title": "Hipótese válida, mas a evidência contradiz-a",
+            "explanation": "Um atacante interno tentaria várias contas ou muitas passwords rapidamente. Aqui: 1 conta, intervalos regulares de ~25 s (típico de app a tentar a password em cache), no posto da própria utilizadora, um dia após mudar a password.",
+            "how_to_check": "Verifica o padrão temporal e o histórico da conta (identity)." } },
+        { "id": "spray", "label": "Password spraying", "correct": false, "points": 0,
+          "feedback": { "title": "Spraying envolve muitas contas",
+            "explanation": "Spraying = 1 password contra muitas contas. Aqui há uma só conta.",
+            "how_to_check": "Conta os TargetUserName distintos com falhas." } }
+      ]
+    },
+    "why": {
+      "prompt": "Porque é que isto É normal (benigno)?",
+      "options": [
+        { "id": "full", "label": "Uma só conta, a partir do posto atribuído à própria utilizadora, em horário de trabalho, um dia após mudar a password; desbloqueio feito pelo helpdesk com ticket e identidade verificada", "correct": true, "points": 15 },
+        { "id": "internal_ip", "label": "Porque o IP é interno", "correct": false, "points": 0,
+          "feedback": { "title": "Conclusão certa, raciocínio perigoso",
+            "explanation": "IPs internos NÃO são confiáveis por defeito — movimento lateral vem precisamente de máquinas internas comprometidas. Acertar a decisão com o raciocínio errado leva a falhar o próximo caso.",
+            "how_to_check": "Evidência, não suposição: liga o IP ao dono (inventário) e o comportamento ao contexto (identity, helpdesk)." } },
+        { "id": "few_failures", "label": "Porque foram poucas falhas", "correct": false, "points": 3,
+          "feedback": { "title": "Fraco sozinho",
+            "explanation": "Ataques lentos ('low and slow') também geram poucas falhas para evitar bloqueios. O número sozinho não decide.",
+            "how_to_check": "Combina volume com origem, horário e histórico da conta." } }
+      ]
+    },
+    "iocs": {
+      "prompt": "Toca nos IOCs a reportar (se não houver, toca em 'Não há IOCs a reportar').",
+      "answer": [],
+      "points": 10,
+      "tap_feedback": {
+        "10.0.2.34": { "title": "Não é um IOC",
+          "explanation": "É o posto da própria utilizadora, inventariado. Marcá-lo como IOC levaria a bloquear uma máquina legítima.",
+          "how_to_check": "IOCs só existem quando há atividade maliciosa confirmada." },
+        "PC-RH-07": { "title": "Não é um IOC",
+          "explanation": "Ativo legítimo da empresa, sem indícios de compromisso.",
+          "how_to_check": "Num FP, a lista de IOCs fica vazia." }
+      },
+      "default_feedback": { "title": "Não há IOCs num falso positivo",
+        "explanation": "Sem atividade maliciosa não há indicadores de compromisso.",
+        "how_to_check": "Confirma a classificação antes de extrair IOCs." }
+    },
+    "decision": {
+      "prompt": "Decisão final:",
+      "options": [
+        { "id": "close_fp", "label": "False Positive — fechar", "correct": true, "points": 20 },
+        { "id": "escalate_doubt", "label": "Dúvida — escalar", "correct": false, "points": 5,
+          "feedback": { "title": "Escalada desnecessária",
+            "explanation": "Toda a evidência explica o alerta (ticket HD-2291, mudança de password, posto próprio). Escalar isto consome tempo do L2 e contribui para fadiga de alertas.",
+            "how_to_check": "'Na dúvida, escala' só se há dúvida real depois de usar o enriquecimento disponível." } },
+        { "id": "escalate_tp", "label": "True Positive — escalar ao L2", "correct": false, "points": 0,
+          "feedback": { "title": "Não há evidência de ataque",
+            "explanation": "Nenhum indicador malicioso: origem legítima, conta única, causa documentada.",
+            "how_to_check": "Uma classificação TP precisa de evidência concreta, não só do alerta." } }
+      ]
+    }
+  },
+  "debrief": "m.tavares mudou a password a 23/11 às 17:32. Na manhã seguinte, uma aplicação no PC-RH-07 (Outlook) continuou a tentar a password antiga a cada ~25 s até bloquear a conta. O helpdesk confirmou a identidade por telefone, desbloqueou e reconfigurou o Outlook (HD-2291). Fecha como FP e documenta. Se este padrão se repetir, propõe tuning: baixar a severidade quando há 4723 da mesma conta nas últimas 24h e a origem é o posto atribuído."
+}
